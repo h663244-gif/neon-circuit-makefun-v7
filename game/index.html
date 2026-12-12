@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Circuit — route the power, light the exit</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: #05070f;
+    color: #e8f6ff;
+    font-family: "Segoe UI", Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 14px;
+    background: #0b1026;
+    border-bottom: 3px solid #00e5ff;
+    flex: 0 0 auto;
+  }
+  .brand { min-width: 215px; }
+  .brand h1 { margin: 0; font-size: 24px; letter-spacing: 2px; color: #00e5ff; line-height: 1; text-shadow: 0 0 12px rgba(0,229,255,.7); }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: #8fa3d9; letter-spacing: .5px; }
+  .hud { display: flex; gap: 8px; flex: 1; justify-content: center; flex-wrap: wrap; }
+  .stat {
+    background: #05070f;
+    border: 1px solid #1d2b5c;
+    border-radius: 9px;
+    padding: 3px 10px;
+    text-align: center;
+    min-width: 92px;
+  }
+  .stat .label { display: block; font-size: 10px; letter-spacing: 1.4px; color: #8fa3d9; }
+  .stat .value { display: block; font-size: 18px; font-weight: bold; color: #ffffff; line-height: 1.15; }
+  .stat.hot .value { color: #ffe600; }
+  .stat.exit-stat .value { color: #39ff88; }
+  main { display: flex; gap: 10px; padding: 8px 14px; flex: 1 1 auto; min-height: 0; }
+  #stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    background: #05070f;
+    border: 2px solid #1d2b5c;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  #maze-canvas { display: block; cursor: pointer; }
+  #pause-badge {
+    display: none;
+    position: absolute;
+    top: 10px; right: 12px;
+    background: #ffe600; color: #05070f;
+    font-weight: bold; padding: 4px 12px; border-radius: 999px; font-size: 13px;
+  }
+  aside {
+    flex: 0 0 296px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-height: 0;
+  }
+  .panel {
+    background: #0b1026;
+    border: 1px solid #1d2b5c;
+    border-radius: 11px;
+    padding: 7px 10px;
+  }
+  .panel h2 { margin: 0 0 3px; font-size: 12px; letter-spacing: 1.2px; color: #00e5ff; }
+  .panel p { margin: 3px 0; font-size: 13px; line-height: 1.35; color: #e8f6ff; }
+  .panel .dim { color: #8fa3d9; font-size: 12px; }
+  #minimap-box { width: 216px; margin: 0 auto; }
+  #minimap-canvas { display: block; width: 100%; border-radius: 8px; border: 1px solid #1d2b5c; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  button {
+    font-family: inherit;
+    font-size: 12px; font-weight: bold;
+    padding: 7px 3px;
+    border-radius: 9px;
+    border: 2px solid #00e5ff;
+    background: #00e5ff; color: #05070f;
+    cursor: pointer;
+  }
+  button.secondary { background: #05070f; color: #e8f6ff; border-color: #1d2b5c; }
+  button:hover { filter: brightness(1.1); }
+  .legend { font-size: 12px; line-height: 1.65; color: #e8f6ff; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; margin-right: 5px; }
+  footer {
+    flex: 0 0 auto;
+    padding: 3px 14px 5px;
+    font-size: 12px;
+    color: #8fa3d9;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  footer b { color: #e8f6ff; }
+  #overlay, #start-screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: rgba(5, 7, 15, 0.88);
+    z-index: 5;
+    padding: 24px;
+  }
+  #overlay h2, #start-screen h2 { margin: 0 0 10px; font-size: 36px; letter-spacing: 2px; color: #00e5ff; text-shadow: 0 0 16px rgba(0,229,255,.8); }
+  #overlay p, #start-screen p { margin: 6px 0; font-size: 16px; line-height: 1.5; max-width: 560px; }
+  #overlay button, #start-screen button { margin-top: 14px; padding: 12px 26px; font-size: 16px; }
+  #start-screen { position: fixed; }
+  #start-screen .glyph { font-size: 48px; line-height: 1; color: #ff2e88; text-shadow: 0 0 18px rgba(255,46,136,.8); }
+  kbd {
+    background: #05070f; border: 1px solid #1d2b5c; border-bottom-width: 3px;
+    border-radius: 6px; padding: 1px 7px; font-family: inherit; font-size: 12px;
+  }
+  @media (max-width: 900px) {
+    body { overflow: auto; height: auto; }
+    main { flex-direction: column; }
+    aside { flex-basis: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>NEON CIRCUIT</h1>
+    <p>Route the power. Dodge the lasers. Light the exit.</p>
+  </div>
+  <div class="hud" aria-label="Run status">
+    <div class="stat"><span class="label">LEVEL</span><span class="value" id="hud-level">LEVEL 1 / 6</span></div>
+    <div class="stat hot"><span class="label">TIME</span><span class="value" id="hud-time">00:00</span></div>
+    <div class="stat"><span class="label">MOVES</span><span class="value" id="hud-moves">0</span></div>
+    <div class="stat"><span class="label">CELLS</span><span class="value" id="hud-cells">0/3</span></div>
+    <div class="stat"><span class="label">LASERS</span><span class="value" id="hud-lasers">—</span></div>
+    <div class="stat exit-stat"><span class="label">MAP FOUND</span><span class="value" id="hud-map">0%</span></div>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="maze-canvas" width="840" height="560"></canvas>
+    <div id="pause-badge">PAUSED — press P</div>
+    <div id="overlay">
+      <h2 id="overlay-title">TERMINAL LIT!</h2>
+      <p id="overlay-body"></p>
+      <button id="overlay-button" type="button">NEXT LEVEL →</button>
+    </div>
+  </div>
+  <aside>
+    <div class="panel">
+      <h2>LIVE MAP — FILLS AS YOU EXPLORE</h2>
+      <div id="minimap-box"><canvas id="minimap-canvas" width="216" height="216"></canvas></div>
+      <p class="dim">Dark = unknown. Walk to reveal it. The exit glows once glimpsed.</p>
+    </div>
+    <div class="panel">
+      <h2>YOUR CIRCUIT</h2>
+      <p id="level-note">Level 1: Learn the grid.</p>
+      <p id="circuit-legend">Switches: 1 · Laser gates: 1 · Terminal LOCKED</p>
+      <p class="legend">
+        <span class="dot" style="background:#39ff88"></span>EXIT terminal — locked until every cell is routed<br>
+        <span class="dot" style="background:#ffe600"></span>Energy cells — collect them all to unlock it<br>
+        <span class="dot" style="background:#ff2e88"></span>Switch pads (S) — flip a laser group's phase<br>
+        <span class="dot" style="background:#ff2e88"></span>Laser bars — live beams block the corridor; they cycle off
+      </p>
+    </div>
+    <div class="buttons">
+      <button id="btn-new" type="button">NEW CIRCUIT</button>
+      <button id="btn-hint" type="button">HINT (+5s)</button>
+      <button id="btn-restart" type="button">RESTART</button>
+      <button id="btn-pause" type="button" class="secondary">PAUSE (P)</button>
+      <button id="btn-sound" type="button" class="secondary">SOUND: ON</button>
+      <button id="btn-start" type="button" class="secondary" style="display:none">START</button>
+    </div>
+  </aside>
+</main>
+<footer>
+  Move: <b><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></b> or <b><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></b> · Click a square to walk there · <b><kbd>R</kbd></b> Restart · <b><kbd>H</kbd></b> Hint · <b><kbd>P</kbd></b> Pause · <b><kbd>N</kbd></b> New circuit · 6 levels, bigger grids, more laser groups.
+</footer>
+<div id="start-screen">
+  <div class="glyph">◆</div>
+  <h2>NEON CIRCUIT</h2>
+  <p>Route energy cells through 6 seeded neon mazes. Step on switch pads to flip cycling laser barriers, collect every cell, and reach the glowing EXIT terminal.</p>
+  <p>Your map fills in only where you have walked. Your time and moves are counted from your first step.</p>
+  <button id="btn-start2" type="button">POWER ON — PLAY</button>
+  <p class="dim" style="color:#8fa3d9">Arrows / WASD to move · click a square to walk there · R restart · H hint · P pause</p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
